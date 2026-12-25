@@ -24,9 +24,23 @@ Note:
 
 #>
 
-# Ensure the script can run and install Chocolatey by setting execution policy and downloading the installer
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://chocolatey.org/install.ps1'))
+# Allow this script to run, for this PowerShell window only
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+
+# Download the Chocolatey installer, and run it only if Chocolatey signed it
+$installer = Join-Path ([System.IO.Path]::GetTempPath()) "choco-install-$([guid]::NewGuid()).ps1"
+try {
+    Invoke-WebRequest -Uri 'https://community.chocolatey.org/install.ps1' -OutFile $installer -UseBasicParsing -ErrorAction Stop
+    $signature = Get-AuthenticodeSignature -FilePath $installer
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O="?Chocolatey Software, Inc') {
+        throw "The Chocolatey installer is not signed by Chocolatey (status: $($signature.Status)). It was not run."
+    }
+    & $installer
+}
+finally {
+    Remove-Item -Path $installer -ErrorAction SilentlyContinue
+}
 
 # List all locally installed Chocolatey packages
 choco list --local-only
