@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the shell scripts for errors
+        run: |
+          for script in Linux/*.sh bootable/*.sh mac/*.sh; do
+            bash -n "$script"
+            shellcheck --shell=bash --severity=error "$script"
+          done
